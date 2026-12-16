@@ -10,7 +10,10 @@ const { Server } = require('socket.io')
 const app = express()
 const server = http.createServer(app)
 
-app.use(cors())
+app.use(cors({
+    origin: ['http://localhost:5173', 'http://localhost:5174'],
+}))
+
 app.use(express.json())
 const PORT = 5000
 
