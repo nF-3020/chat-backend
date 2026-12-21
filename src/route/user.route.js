@@ -39,6 +39,78 @@ route.post('/create', async (request, response) => {
     })
     console.log("ISHLADI")
 })
+// Register
+route.post('/register', async (req, res) => {
+    try {
+        const { name, surname, username, email, password } = req.body
+
+        if (!name || !username || !email || !password) {
+            return res.status(400).json({
+                message: "Ism, username, email va parol majburiy"
+            })
+        }
+
+        const normalizedEmail = email.trim().toLowerCase()
+        const userExist = await User.findOne({
+            $or: [{ email: normalizedEmail }, { username }]
+        })
+
+        if (userExist) {
+            return res.status(400).json({
+                message: "Bunday email yoki username band"
+            })
+        }
+
+        const user = await User.create({
+            name,
+            surname,
+            username,
+            email: normalizedEmail,
+            password
+        })
+
+        const { password: _, ...safeUser } = user.toObject()
+        res.status(201).json({
+            message: "Ro'yxatdan o'tdingiz",
+            user: safeUser
+        })
+    } catch (e) {
+        res.status(500).json({ message: "Serverda xatolik", error: e.message })
+    }
+})
+
+// Login (email yoki username bilan)
+route.post('/login', async (req, res) => {
+    try {
+        const { email, password } = req.body
+
+        if (!email || !password) {
+            return res.status(400).json({
+                message: "Email (yoki username) va parolni kiriting"
+            })
+        }
+
+        const identifier = email.trim()
+        const user = await User.findOne({
+            $or: [{ email: identifier.toLowerCase() }, { username: identifier }]
+        })
+
+        if (!user || user.password !== password) {
+            return res.status(401).json({
+                message: "Login yoki parol noto'g'ri"
+            })
+        }
+
+        const { password: _, ...safeUser } = user.toObject()
+        res.status(200).json({
+            message: "Xush kelibsiz",
+            user: safeUser
+        })
+    } catch (e) {
+        res.status(500).json({ message: "Serverda xatolik", error: e.message })
+    }
+})
+
 // Read
 route.get('/getAll', async (req, res) => {
     const users = await User.find()
