@@ -3,10 +3,12 @@ const connectDatabase = require('./config/database.js')
 const express = require('express')
 const cors = require('cors')
 const userRoute = require('./route/user.route.js')
+const adminRoute = require('./route/admin.route.js')
 const http = require('http')
 const { Server } = require('socket.io')
 const mongoose = require('mongoose')
 const Message = require('./models/messages.model.js')
+const User = require('./models/user.model.js')
 
 // settings
 const app = express()
@@ -17,10 +19,11 @@ app.use(cors({
 }))
 
 app.use(express.json())
-const PORT = 5174
+const PORT = 5000
 
 
 app.use('/users', userRoute)
+app.use('/admin', adminRoute)
 
 
 const io = new Server(server, {
@@ -43,7 +46,8 @@ io.on('connection', (user) => {
     }
 
     // ulanganda shu userga tegishli barcha eski xabarlarni yuboramiz
-    Message.find({ $or: [{ sender: senderId }, { recipient: senderId }] })
+    // (o'chirilgan xabarlar yuborilmaydi)
+    Message.find({ $or: [{ sender: senderId }, { recipient: senderId }], deletedAt: null })
         .sort({ timestamp: 1 })
         .lean()
         .then((history) => user.emit('history', history))
@@ -64,6 +68,32 @@ io.on('connection', (user) => {
             io.emit('message', message)
         } catch (e) {
             console.log('message saqlashda xatolik:', e.message)
+        }
+    })
+
+    // Xabarni o'chirish: o'z xabarini yoki admin bo'lsa istalganini.
+    // Bazadan butunlay o'chirmaymiz — deletedAt qo'yamiz (statistika uchun).
+    user.on('delete-message', async (data) => {
+        const messageId = data?.messageId
+        if (!mongoose.isValidObjectId(messageId)) return
+
+        try {
+            const [message, me] = await Promise.all([
+                Message.findById(messageId),
+                User.findById(senderId).select('role')
+            ])
+            if (!message || message.deletedAt) return
+
+            const isAdmin = ['admin', 'owner'].includes(me?.role)
+            if (String(message.sender) !== senderId && !isAdmin) return
+
+            message.deletedAt = new Date()
+            message.deletedBy = senderId
+            await message.save()
+
+            io.emit('message-deleted', { _id: String(message._id) })
+        } catch (e) {
+            console.log('xabarni o\'chirishda xatolik:', e.message)
         }
     })
 

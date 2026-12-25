@@ -113,7 +113,8 @@ route.post('/login', async (req, res) => {
 
 // Read
 route.get('/getAll', async (req, res) => {
-    const users = await User.find()
+    // parolni hech qachon client'ga yubormaymiz
+    const users = await User.find().select('-password')
 
     res.status(200).json({
         users

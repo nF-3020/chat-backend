@@ -43,8 +43,14 @@ const userSchema = new mongoose.Schema({
             type: String,
             required: false
         }
-    ]
-})
+    ],
+    role: {
+        type: String,
+        // owner — bosh admin, admin — oddiy admin
+        enum: ['user', 'admin', 'owner'],
+        default: 'user'
+    }
+}, { timestamps: true })
 
 const User = mongoose.model('User', userSchema)
 module.exports = User

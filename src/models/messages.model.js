@@ -16,7 +16,17 @@ const messageSchema = new mongoose.Schema({
     timestamp: {
         type: Date,
         default: Date.now
-    } // 
+    }, //
+    // o'chirilgan bo'lsa — qachon va kim o'chirgani (null = o'chirilmagan)
+    deletedAt: {
+        type: Date,
+        default: null
+    },
+    deletedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        default: null
+    }
 })
 
 const Message = mongoose.model('Message', messageSchema)
