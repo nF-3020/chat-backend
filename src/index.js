@@ -1,4 +1,5 @@
-// 
+// Ba'zi tarmoqlarda mongodb+srv manzili topilmaydi, shuning uchun DNS'ni o'zimiz beramiz
+require('node:dns').setServers(['8.8.8.8', '1.1.1.1'])
 const connectDatabase = require('./config/database.js')
 const express = require('express')
 const cors = require('cors')
@@ -53,8 +54,12 @@ io.on('connection', (user) => {
         .then((history) => user.emit('history', history))
         .catch((e) => console.log('history xatolik:', e.message))
 
-    user.on('message', async (data) => {
-        if (!data?.content?.trim() || !mongoose.isValidObjectId(data.recipient)) return
+    // callback orqali client xabar saqlangan-saqlanmaganini biladi
+    user.on('message', async (data, callback) => {
+        if (!data?.content?.trim() || !mongoose.isValidObjectId(data.recipient)) {
+            callback?.({ ok: false })
+            return
+        }
 
         try {
             // sender'ni server qo'yadi, client'dan ishonmaymiz
@@ -66,8 +71,10 @@ io.on('connection', (user) => {
             console.log('message:', message)
 
             io.emit('message', message)
+            callback?.({ ok: true })
         } catch (e) {
             console.log('message saqlashda xatolik:', e.message)
+            callback?.({ ok: false })
         }
     })
 
